@@ -119,6 +119,16 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
             pressedKeys[key] = false;
         }
     }
+
+	if (key == GLFW_KEY_1 && action == GLFW_PRESS) {
+		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL); // solid
+	}
+	if (key == GLFW_KEY_2 && action == GLFW_PRESS) {
+		glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); // wireframe
+	}
+	if (key == GLFW_KEY_3 && action == GLFW_PRESS) {
+		glPolygonMode(GL_FRONT_AND_BACK, GL_POINT); // poligonal
+	}
 }
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
