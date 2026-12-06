@@ -10,9 +10,15 @@ out vec4 fColor;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat3 normalMatrix;
+
+// point lgiht
+uniform vec3 lightPosEye;
+uniform vec3 lightColorPoint;
+
 //lighting
 uniform vec3 lightDir;
-uniform vec3 lightColor;
+uniform vec3 lightColorDir;
+
 // textures
 uniform sampler2D diffuseTexture;
 uniform sampler2D specularTexture;
@@ -23,37 +29,59 @@ float ambientStrength = 0.2f;
 vec3 diffuse;
 vec3 specular;
 float specularStrength = 0.5f;
+float shininess = 32.0f;
 
-void computeDirLight()
+void computePointLight(vec4 fPosEye, vec3 normalEye, vec3 viewDirN)
 {
-    //compute eye space coordinates
-    vec4 fPosEye = view * model * vec4(fPosition, 1.0f);
-    vec3 normalEye = normalize(normalMatrix * fNormal);
+    float constant = 1.0f;
+    float linear = 0.0045f;
+    float quadratic = 0.0075f;
 
-    //normalize light direction
-    vec3 lightDirN = vec3(normalize(view * vec4(lightDir, 0.0f)));
+    vec3 lightDirN = normalize(lightPosEye - fPosEye.xyz);
+    vec3 halfVector = normalize(lightDirN + viewDirN);
 
-    //compute view direction (in eye coordinates, the viewer is situated at the origin
-    vec3 viewDir = normalize(- fPosEye.xyz);
+    float dist = length(lightPosEye - fPosEye.xyz);
+    float att = 1.0f / (constant + linear * dist + quadratic * (dist * dist));
 
-    //compute ambient light
-    ambient = ambientStrength * lightColor;
+    ambient += att * ambientStrength * lightColorPoint;
+    diffuse += att * max(dot(normalEye, lightDirN), 0.0f) * lightColorPoint;
 
-    //compute diffuse light
-    diffuse = max(dot(normalEye, lightDirN), 0.0f) * lightColor;
-
-    //compute specular light
-    vec3 reflectDir = reflect(-lightDirN, normalEye);
-    float specCoeff = pow(max(dot(viewDir, reflectDir), 0.0f), 32);
-    specular = specularStrength * specCoeff * lightColor;
+    float specCoeff = pow(max(dot(normalEye, halfVector), 0.0f), shininess);
+    specular += att * specularStrength * specCoeff * lightColorPoint;
 }
 
-void main() 
+void computeDirLight(vec3 normalEye, vec3 viewDirN)
 {
-    computeDirLight();
+    vec3 lightDirN = vec3(normalize(view * vec4(lightDir, 0.0f)));
+    vec3 halfVector = normalize(lightDirN + viewDirN);
 
-    //compute final vertex color
-    vec3 color = min((ambient + diffuse) * texture(diffuseTexture, fTexCoords).rgb + specular * texture(specularTexture, fTexCoords).rgb, 1.0f);
+    ambient += ambientStrength * lightColorDir;
+    diffuse += max(dot(normalEye, lightDirN), 0.0f) * lightColorDir;
+
+    float specCoeff = pow(max(dot(normalEye, halfVector), 0.0f), shininess);
+    specular += specularStrength * specCoeff * lightColorDir;
+}
+
+void main()
+{
+    ambient = vec3(0.0f);
+    diffuse = vec3(0.0f);
+    specular = vec3(0.0f);
+
+    vec4 fPosEye = view * model * vec4(fPosition, 1.0f);
+    vec3 normalEye = normalize(normalMatrix * fNormal);
+    vec3 cameraPosEye = vec3(0.0f);
+    vec3 viewDirN = normalize(cameraPosEye - fPosEye.xyz);
+
+    // two light sources
+    computePointLight(fPosEye, normalEye, viewDirN); // from a point source
+    computeDirLight(normalEye, viewDirN); // ambiental
+
+    ambient *= texture(diffuseTexture, fTexCoords).rgb;
+    diffuse *= texture(diffuseTexture, fTexCoords).rgb;
+    specular *= max(texture(specularTexture, fTexCoords).rgb, vec3(0.25f));
+
+    vec3 color = min((ambient + diffuse) + specular, 1.0f);
 
     fColor = vec4(color, 1.0f);
 }

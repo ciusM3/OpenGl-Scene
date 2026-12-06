@@ -32,15 +32,21 @@ glm::mat3 normalMatrix;
 
 // light parameters
 glm::vec3 lightDir;
-glm::vec3 lightColor;
+glm::vec3 lightColorDir;
+
+glm::vec3 lightPosWorld;
+glm::vec3 lightColorPoint;
 
 // shader uniform locations
 GLint modelLoc;
 GLint viewLoc;
 GLint projectionLoc;
 GLint normalMatrixLoc;
+
 GLint lightDirLoc;
-GLint lightColorLoc;
+GLint lightColorDirLoc;
+GLint lightPosEyeLoc;
+GLint lightColorPointLoc;
 
 // camera
 gps::Camera myCamera(
@@ -73,12 +79,12 @@ gps::Shader skyBoxShader;
 
 void initSky() {
 	std::vector<const GLchar*> faces;
-	faces.push_back("skybox/right.tga");
-	faces.push_back("skybox/left.tga");
-	faces.push_back("skybox/top.tga");
-	faces.push_back("skybox/bottom.tga");
-	faces.push_back("skybox/back.tga");
-	faces.push_back("skybox/front.tga");
+	faces.push_back("skybox/right.png");
+	faces.push_back("skybox/left.png");
+	faces.push_back("skybox/top.png");
+	faces.push_back("skybox/bottom.png");
+	faces.push_back("skybox/back.png");
+	faces.push_back("skybox/front.png");
 
 	mySkyBox.Load(faces);
 }
@@ -295,16 +301,23 @@ void initUniforms() {
 	glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));	
 
 	//set the light direction (direction towards the light)
-	lightDir = glm::vec3(0.0f, 1.0f, 1.0f);
+	lightDir = glm::vec3(0.2f, 0.6f, -1.0f);
 	lightDirLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightDir");
-	// send light dir to shader
 	glUniform3fv(lightDirLoc, 1, glm::value_ptr(lightDir));
 
-	//set light color
-	lightColor = glm::vec3(1.0f, 1.0f, 1.0f); //white light
-	lightColorLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightColor");
-	// send light color to shader
-	glUniform3fv(lightColorLoc, 1, glm::value_ptr(lightColor));
+	lightColorDir = glm::vec3(1.0f, 0.85f, 0.7f);
+	lightColorDirLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightColorDir");
+	glUniform3fv(lightColorDirLoc, 1, glm::value_ptr(lightColorDir));
+
+	// from a point in the world
+	lightPosWorld = glm::vec3(1.5f, 1.5f, 1.5f);
+	lightPosEyeLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightPosEye");
+	glm::vec3 lightPosEye = glm::vec3(view * glm::vec4(lightPosWorld, 1.0f));
+	glUniform3fv(lightPosEyeLoc, 1, glm::value_ptr(lightPosEye));
+
+	lightColorPoint = glm::vec3(0.3f, 0.6f, 1.0f);
+	lightColorPointLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightColorPoint");
+	glUniform3fv(lightColorPointLoc, 1, glm::value_ptr(lightColorPoint));
 }
 
 void renderTeapot(gps::Shader shader) {
@@ -323,6 +336,14 @@ void renderTeapot(gps::Shader shader) {
 
 void renderScene() {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+	myBasicShader.useShaderProgram();
+
+	// the point light should be updated every frame
+	glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
+	glm::vec3 lightPosEye = glm::vec3(view * glm::vec4(lightPosWorld, 1.0f));
+	glUniform3fv(lightPosEyeLoc, 1, glm::value_ptr(lightPosEye));
+
 	//render the scene
 
 	// render the teapot
