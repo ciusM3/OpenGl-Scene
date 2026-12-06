@@ -17,6 +17,7 @@
 #include "Shader.hpp"
 #include "Camera.hpp"
 #include "Model3D.hpp"
+#include "SkyBox.hpp"
 
 #include <iostream>
 
@@ -65,6 +66,22 @@ GLfloat angle;
 
 // shaders
 gps::Shader myBasicShader;
+
+// skybox stuff
+gps::SkyBox mySkyBox;
+gps::Shader skyBoxShader;
+
+void initSky() {
+	std::vector<const GLchar*> faces;
+	faces.push_back("skybox/right.tga");
+	faces.push_back("skybox/left.tga");
+	faces.push_back("skybox/top.tga");
+	faces.push_back("skybox/bottom.tga");
+	faces.push_back("skybox/back.tga");
+	faces.push_back("skybox/front.tga");
+
+	mySkyBox.Load(faces);
+}
 
 GLenum glCheckError_(const char *file, int line)
 {
@@ -249,6 +266,7 @@ void initShaders() {
 	myBasicShader.loadShader(
         "shaders/basic.vert",
         "shaders/basic.frag");
+	skyBoxShader.loadShader("shaders/skyboxShader.vert", "shaders/skyboxShader.frag");
 }
 
 void initUniforms() {
@@ -305,12 +323,13 @@ void renderTeapot(gps::Shader shader) {
 
 void renderScene() {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
 	//render the scene
 
 	// render the teapot
 	renderTeapot(myBasicShader);
 
+	// render the skybox
+	mySkyBox.Draw(skyBoxShader, view, projection);
 }
 
 void cleanup() {
@@ -329,6 +348,7 @@ int main(int argc, const char * argv[]) {
 
     initOpenGLState();
 	initModels();
+	initSky();
 	initShaders();
 	initUniforms();
     setWindowCallbacks();

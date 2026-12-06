@@ -13,6 +13,8 @@ add_executable(OpenGL-Scene
         Model3D.hpp
         Shader.cpp
         Shader.hpp
+        SkyBox.cpp
+        SkyBox.hpp
         stb_image.cpp
         stb_image.h
         tiny_obj_loader.cpp
