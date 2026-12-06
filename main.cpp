@@ -30,6 +30,12 @@ glm::mat4 view;
 glm::mat4 projection;
 glm::mat3 normalMatrix;
 
+// fog controls
+bool fogOn = false;
+float fogDensity = 0.15f;
+GLint enableFogLoc;
+GLint fogDensityLoc;
+
 // light parameters
 glm::vec3 lightDir;
 glm::vec3 lightColorDir;
@@ -76,6 +82,8 @@ gps::Shader myBasicShader;
 // skybox stuff
 gps::SkyBox mySkyBox;
 gps::Shader skyBoxShader;
+GLint skyEnableFogLoc;
+GLint skyFogDensityLoc;
 
 void initSky() {
 	std::vector<const GLchar*> faces;
@@ -152,6 +160,22 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 	if (key == GLFW_KEY_3 && action == GLFW_PRESS) {
 		glPolygonMode(GL_FRONT_AND_BACK, GL_POINT); // poligonal
 	}
+	if (key == GLFW_KEY_4 && action == GLFW_PRESS) {
+		fogOn = !fogOn; // switch fog status
+
+		int fogState;
+		if (fogOn) {
+			fogState = 1;
+		} else {
+			fogState = 0;
+		}
+
+		myBasicShader.useShaderProgram();
+		glUniform1i(enableFogLoc, fogState);
+
+		skyBoxShader.useShaderProgram();
+		glUniform1i(skyEnableFogLoc, fogState);
+	}
 }
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
@@ -182,7 +206,7 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 	normalMatrix = glm::mat3(glm::inverseTranspose(view * model));
 }
 
-void processMovement() {
+void processContinousKeyboard() {
 	float velocity = cameraSpeed * deltaTime;
 
 	if (pressedKeys[GLFW_KEY_W]) {
@@ -240,6 +264,30 @@ void processMovement() {
         // update normal matrix for teapot
         normalMatrix = glm::mat3(glm::inverseTranspose(view*model));
     }
+
+	if (pressedKeys[GLFW_KEY_G]) {
+		fogDensity += 0.15f * deltaTime; // update run time
+		if (fogDensity > 0.5f) // max val
+			fogDensity = 0.5f;
+
+		myBasicShader.useShaderProgram();
+		glUniform1f(fogDensityLoc, fogDensity);
+
+		skyBoxShader.useShaderProgram();
+		glUniform1f(skyFogDensityLoc, fogDensity);
+	}
+
+	if (pressedKeys[GLFW_KEY_H]) {
+		fogDensity -= 0.15f * deltaTime; //update run time
+		if (fogDensity < 0.0f)
+			fogDensity = 0.0f; // min val
+
+		myBasicShader.useShaderProgram();
+		glUniform1f(fogDensityLoc, fogDensity);
+
+		skyBoxShader.useShaderProgram();
+		glUniform1f(skyFogDensityLoc, fogDensity);
+	}
 }
 
 void initOpenGLWindow() {
@@ -318,6 +366,28 @@ void initUniforms() {
 	lightColorPoint = glm::vec3(0.3f, 0.6f, 1.0f);
 	lightColorPointLoc = glGetUniformLocation(myBasicShader.shaderProgram, "lightColorPoint");
 	glUniform3fv(lightColorPointLoc, 1, glm::value_ptr(lightColorPoint));
+
+	// fog
+	enableFogLoc = glGetUniformLocation(myBasicShader.shaderProgram, "enableFog");
+	if (fogOn) {
+		glUniform1i(enableFogLoc, 1);
+	} else {
+		glUniform1i(enableFogLoc, 0);
+	}
+
+	fogDensityLoc = glGetUniformLocation(myBasicShader.shaderProgram, "fogDensity");
+	glUniform1f(fogDensityLoc, fogDensity);
+
+	skyBoxShader.useShaderProgram();
+	skyEnableFogLoc = glGetUniformLocation(skyBoxShader.shaderProgram, "enableFog");
+	if (fogOn) {
+		glUniform1i(skyEnableFogLoc, 1);
+	} else {
+		glUniform1i(skyEnableFogLoc, 0);
+	}
+
+	skyFogDensityLoc = glGetUniformLocation(skyBoxShader.shaderProgram, "fogDensity");
+	glUniform1f(skyFogDensityLoc, fogDensity);
 }
 
 void renderTeapot(gps::Shader shader) {
@@ -381,7 +451,7 @@ int main(int argc, const char * argv[]) {
 		deltaTime = currentFrame - lastFrame;
 		lastFrame = currentFrame;
 
-		processMovement();
+		processContinousKeyboard();
 		renderScene();
 
 		glfwPollEvents();
